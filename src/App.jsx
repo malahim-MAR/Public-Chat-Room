@@ -1,61 +1,108 @@
-import React from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useAuthStore } from './store/store'
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useAuthStore } from './store/store';
+import { supabase } from './supabase';
+import { Spinner, ErrorBoundary } from './components/ui';
 
-// Placeholder Pages
-const Landing = () => <div className="p-8"><h1 className="text-3xl font-syne text-primary mb-4">MeetingStrangers</h1><p>Welcome to MeetingStrangers</p></div>
-const Signup = () => <div className="p-8">Signup Page</div>
-const Login = () => <div className="p-8">Login Page</div>
-const Dashboard = () => <div className="p-8">Dashboard</div>
-const Discover = () => <div className="p-8">Discover</div>
-const Community = () => <div className="p-8">Community</div>
-const Room = () => <div className="p-8">Room</div>
-const Meet = () => <div className="p-8">Meet a Stranger</div>
-const Profile = () => <div className="p-8">Profile</div>
-const Settings = () => <div className="p-8">Settings</div>
+// ── Lazy Pages ───────────────────────────────────────────────────────────────
+const AppLayout = lazy(() => import('./components/AppLayout'));
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
+const CheckEmail = lazy(() => import('./pages/CheckEmail'));
+const Welcome = lazy(() => import('./pages/Welcome'));
+const Home = lazy(() => import('./pages/Home'));
+const Discover = lazy(() => import('./pages/Discover'));
+const Community = lazy(() => import('./pages/Community'));
+const Room = lazy(() => import('./pages/Room'));
+const Meet = lazy(() => import('./pages/Meet'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Settings = lazy(() => import('./pages/Settings'));
 
-// Protected Route Component
-const ProtectedRoute = ({ children }) => {
-  const session = useAuthStore((state) => state.session)
-  
-  // Placeholder logic for auth
-  // In a real app, you'd verify session and handle loading states
-  const isAuthenticated = session !== null // Assuming generic authenticated logic here
-  // temporarily bypass protected route for placeholder viewing
-  const bypassAuth = true
+function ProtectedRoute({ children }) {
+  const { session, setSession, setUser } = useAuthStore();
+  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
 
-  if (!isAuthenticated && !bypassAuth) {
-    return <Navigate to="/login" replace />
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      setSession(initialSession);
+      setUser(initialSession?.user || null);
+      setIsLoadingAuth(false);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => {
+        setSession(newSession);
+        setUser(newSession?.user || null);
+        setIsLoadingAuth(false);
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, [setSession, setUser]);
+
+  if (isLoadingAuth) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-background">
+        <Spinner size="lg" />
+      </div>
+    );
   }
 
-  return children
+  return session ? children : <Navigate to="/login" replace />;
 }
 
-const queryClient = new QueryClient()
+function PageController() {
+  const location = useLocation();
+  
+  useEffect(() => {
+    const titles = {
+      '/home': 'Home',
+      '/discover': 'Discover',
+      '/notifications': 'Notifications',
+      '/meet': 'Meet',
+      '/login': 'Login',
+      '/signup': 'Signup',
+      '/welcome': 'Welcome',
+      '/check-email': 'Check Email'
+    };
+    const base = titles[location.pathname] || 'MeetingStrangers';
+    document.title = `MeetingStrangers · ${base}`;
+  }, [location.pathname]);
 
-function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <div className="min-h-screen bg-background text-text-primary">
-          <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/login" element={<Login />} />
-            
-            <Route path="/home" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-            <Route path="/discover" element={<ProtectedRoute><Discover /></ProtectedRoute>} />
-            <Route path="/community/:id" element={<ProtectedRoute><Community /></ProtectedRoute>} />
-            <Route path="/room/:id" element={<ProtectedRoute><Room /></ProtectedRoute>} />
-            <Route path="/meet" element={<ProtectedRoute><Meet /></ProtectedRoute>} />
-            <Route path="/profile/:username" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-          </Routes>
-        </div>
-      </BrowserRouter>
-    </QueryClientProvider>
-  )
+    <Routes>
+      <Route path="/" element={<Navigate to="/home" replace />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/check-email" element={<CheckEmail />} />
+      
+      <Route path="/welcome" element={<ProtectedRoute><Welcome /></ProtectedRoute>} />
+
+      <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+        <Route path="/home" element={<Home />} />
+        <Route path="/discover" element={<Discover />} />
+        <Route path="/notifications" element={<Notifications />} />
+        <Route path="/meet" element={<Meet />} />
+        <Route path="/community/:id" element={<Community />} />
+        <Route path="/room/:id" element={<Room />} />
+        <Route path="/profile/:username" element={<Profile />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
 
-export default App
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ErrorBoundary>
+        <Suspense fallback={<div className="h-screen w-screen flex items-center justify-center bg-background"><Spinner size="lg" /></div>}>
+          <PageController />
+        </Suspense>
+      </ErrorBoundary>
+    </BrowserRouter>
+  );
+}

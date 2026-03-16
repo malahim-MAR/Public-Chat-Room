@@ -1,6 +1,8 @@
 import React from 'react';
-import { clsx, type ClassValue } from 'clsx';
+import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+
+// eslint-disable-next-line react-refresh/only-export-components
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -126,3 +128,91 @@ export const Toast = ({ message, type = 'info', className }) => {
     </div>
   );
 };
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+export function Modal({ isOpen, onClose, title, children }) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="absolute inset-0" onClick={onClose} />
+      <motion.div 
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className="relative bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <h3 className="font-syne font-bold text-text-primary text-lg">{title}</h3>
+          <button onClick={onClose} className="text-text-muted hover:text-text-primary transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+        <div className="p-6">{children}</div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ─── Skeleton ───────────────────────────────────────────────────────────────
+export function Skeleton({ variant = 'text', className = '' }) {
+  const base = "animate-shimmer rounded bg-surface-elevated";
+  const styles = {
+    text: "h-3.5 w-full",
+    avatar: "w-10 h-10 rounded-full",
+    card: "h-40 w-full rounded-2xl",
+    button: "h-10 w-24 rounded-lg"
+  };
+  return <div className={twMerge(base, styles[variant], className)} />;
+}
+
+// ─── PageTransition ──────────────────────────────────────────────────────────
+export function PageTransition({ children }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.25, ease: "easeOut" }}
+      className="h-full w-full"
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+// ─── EmptyState ──────────────────────────────────────────────────────────────
+export function EmptyState({ icon, title, description, action }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 px-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="w-20 h-20 bg-surface-elevated rounded-3xl flex items-center justify-center text-4xl mb-6 shadow-inner">
+        {icon}
+      </div>
+      <h3 className="font-syne text-xl font-bold text-text-primary mb-2">{title}</h3>
+      <p className="text-text-secondary text-sm max-w-xs mb-8">{description}</p>
+      {action}
+    </div>
+  );
+}
+
+// ─── ErrorBoundary ──────────────────────────────────────────────────────────
+export class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() { return { hasError: true }; }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-6">
+          <div className="text-6xl mb-6">😕</div>
+          <h2 className="text-2xl font-bold text-text-primary mb-2">Something went wrong</h2>
+          <p className="text-text-secondary mb-8">An unexpected error occurred. Don't worry, it's not you.</p>
+          <Button onClick={() => window.location.reload()}>Reload Page</Button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+import { X } from 'lucide-react';
