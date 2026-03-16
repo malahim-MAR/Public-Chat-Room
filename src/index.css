@@ -1,0 +1,53 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Syne:wght@400..800&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --color-background: #0e0f13;
+  --color-surface: #16181f;
+  --color-surface-elevated: #1e2029;
+  --color-border: #2a2d3a;
+  --color-primary: #5b6af0;
+  --color-primary-hover: #4a58e0;
+  --color-success: #3ecf8e;
+  --color-warning: #f5a623;
+  --color-danger: #e05252;
+  --color-text-primary: #f0f1f5;
+  --color-text-secondary: #8b8fa8;
+  --color-text-muted: #4e5168;
+
+  --font-syne: Syne, sans-serif;
+  --font-sans: "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-text-primary antialiased selection:bg-primary/30;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #2a2d3a;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #4e5168;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8b8fa8;
+}
