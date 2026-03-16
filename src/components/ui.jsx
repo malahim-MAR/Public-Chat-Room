@@ -1,6 +1,8 @@
 import React from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X } from 'lucide-react';
 
 // eslint-disable-next-line react-refresh/only-export-components
 
@@ -63,17 +65,18 @@ export const Input = React.forwardRef(({ label, error, className, ...props }, re
 });
 Input.displayName = 'Input';
 
-export const Avatar = ({ src, username, size = 'md', className }) => {
+export const Avatar = ({ src, username, size = 'md', className, ...props }) => {
   const sizes = {
-    sm: "w-8 h-8 text-xs",
-    md: "w-10 h-10 text-sm",
-    lg: "w-14 h-14 text-lg",
+    sm: "h-8 w-8 text-[10px]",
+    md: "h-10 w-10 text-xs",
+    lg: "h-16 w-16 text-sm",
+    xl: "h-32 w-32 text-xl"
   };
   
-  const initials = username?.substring(0, 2).toUpperCase() || '?';
+  const initials = username?.slice(0, 2).toUpperCase() || '??';
 
   return (
-    <div className={cn("relative flex shrink-0 overflow-hidden rounded-full bg-surface-elevated items-center justify-center border border-border", sizes[size], className)}>
+    <div className={cn("relative flex shrink-0 overflow-hidden rounded-full bg-surface-elevated border border-border items-center justify-center", sizes[size], className)} {...props}>
       {src ? (
         <img src={src} alt={username} className="aspect-square h-full w-full object-cover" />
       ) : (
@@ -83,7 +86,7 @@ export const Avatar = ({ src, username, size = 'md', className }) => {
   );
 };
 
-export const Badge = ({ text, color = 'primary', className }) => {
+export const Badge = ({ text, color = 'primary', className, ...props }) => {
   const colors = {
     primary: "bg-primary/20 text-primary border-primary/30",
     success: "bg-success/20 text-success border-success/30",
@@ -93,7 +96,7 @@ export const Badge = ({ text, color = 'primary', className }) => {
   };
 
   return (
-    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2", colors[color], className)}>
+    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2", colors[color] || colors.default, className)} {...props}>
       {text}
     </span>
   );
@@ -215,4 +218,3 @@ export class ErrorBoundary extends React.Component {
   }
 }
 
-import { X } from 'lucide-react';

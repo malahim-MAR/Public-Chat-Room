@@ -7,8 +7,9 @@ import {
   Users, Search, X, Heart, MessageCircle, Clock, 
   UserPlus, Hash, Send, Smile, ArrowRight 
 } from 'lucide-react';
-import { Button, Badge, Avatar, Spinner, Toast } from '../components/ui';
+import { Button, Badge, Avatar, Spinner, Toast, PageTransition } from '../components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 
 const ICEBREAKERS = [
   "If you could live anywhere in the world, where would it be?",

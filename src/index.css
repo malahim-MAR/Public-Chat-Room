@@ -90,9 +90,3 @@ button:active {
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
-
-/* Smooth Transitions */
-* {
-  transition-property: background-color, border-color, color, fill, stroke, opacity, box-shadow, transform;
-  transition-duration: 200ms;
-}

@@ -1,14 +1,14 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation, NavLink, Link } from 'react-router-dom';
 import { supabase } from '../supabase';
-import { useAuthStore } from '../store/store';
-import { useNotificationStore } from '../store/store';
-import { useCommunitiesStore } from '../store/store';
+import { useAuthStore, useNotificationStore, useCommunitiesStore } from '../store/store';
 import {
   Home, Compass, Bell, Settings, LogOut, Search, X,
   ChevronDown, ChevronRight, Menu, User, Hash,
-  Handshake, MessageSquare
+  Handshake, MessageSquare, Clock, Sparkles, Settings2, LayoutGrid
 } from 'lucide-react';
+import { Button, Badge, Avatar, Spinner, Toast, PageTransition } from '../components/ui';
+import { motion, AnimatePresence } from 'framer-motion';
 
 // ─── SearchBar ────────────────────────────────────────────────────────────────
 function SearchBar() {
@@ -186,10 +186,9 @@ function NotificationPanel({ isOpen, onClose }) {
   );
 }
 
-import { Clock } from 'lucide-react';
 
 // ─── UserDropdown ──────────────────────────────────────────────────────────────
-function UserDropdown({ profile }) {
+function UserDropdown({ profile, user }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const navigate = useNavigate();
@@ -207,21 +206,27 @@ function UserDropdown({ profile }) {
     navigate('/login');
   };
 
+  const usernameToDisplay = profile?.username || user?.user_metadata?.username || user?.id;
+
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)}
         className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-surface transition-colors cursor-pointer">
-        <Avatar profile={profile} size="sm" />
+        <Avatar src={profile?.avatar_url} username={usernameToDisplay} size="sm" />
         <ChevronDown size={14} className={`text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div className="absolute right-0 top-full mt-2 w-52 bg-surface-elevated border border-border rounded-xl shadow-xl z-50 overflow-hidden py-1">
           <div className="px-3 py-2.5 border-b border-border mb-1">
-            <p className="font-semibold text-text-primary text-sm">{profile?.display_name}</p>
-            <p className="text-xs text-text-muted">@{profile?.username}</p>
+            <p className="font-semibold text-text-primary text-sm">{profile?.display_name || usernameToDisplay}</p>
+            <p className="text-xs text-text-muted">@{usernameToDisplay}</p>
           </div>
-          <button onClick={() => { navigate(`/profile/${profile?.username}`); setOpen(false); }}
+          <button onClick={() => { 
+            if (usernameToDisplay) navigate(`/profile/${usernameToDisplay}`);
+            else navigate('/settings');
+            setOpen(false); 
+          }}
             className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-text-primary hover:bg-surface transition-colors">
             <User size={15} /> View Profile
           </button>
@@ -240,19 +245,6 @@ function UserDropdown({ profile }) {
   );
 }
 
-// ─── Avatar ───────────────────────────────────────────────────────────────────
-function Avatar({ profile, size = 'md' }) {
-  const sizes = { sm: 'w-8 h-8 text-xs', md: 'w-9 h-9 text-sm', lg: 'w-11 h-11 text-base' };
-  const initials = profile?.display_name?.[0]?.toUpperCase() || profile?.username?.[0]?.toUpperCase() || '?';
-
-  return (
-    <div className={`${sizes[size]} rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center font-bold text-primary shrink-0 overflow-hidden`}>
-      {profile?.avatar_url
-        ? <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
-        : initials}
-    </div>
-  );
-}
 
 // ─── CommunityItem (sidebar) ──────────────────────────────────────────────────
 function CommunityItem({ community }) {
@@ -320,12 +312,14 @@ function CommunityItem({ community }) {
 }
 
 // ─── SidebarNav ───────────────────────────────────────────────────────────────
-function SidebarContent({ profile, communities, notifCount, onClose }) {
+function SidebarContent({ profile, communities, notifCount, onClose, user }) {
   const navigate = useNavigate();
+  const usernameToDisplay = profile?.username || user?.user_metadata?.username || user?.id;
 
   const navLinks = [
     { icon: <Home size={17} />, label: 'Home', to: '/home' },
     { icon: <Compass size={17} />, label: 'Discover', to: '/discover' },
+    { icon: <LayoutGrid size={17} />, label: 'Manage Communities', to: '/manage-communities' },
     { icon: <Bell size={17} />, label: 'Notifications', to: '/notifications', badge: notifCount },
   ];
 
@@ -395,10 +389,10 @@ function SidebarContent({ profile, communities, notifCount, onClose }) {
 
       {/* User Bottom */}
       <div className="shrink-0 px-3 py-3 border-t border-border mt-2 flex items-center gap-2.5">
-        <Avatar profile={profile} size="md" />
+        <Avatar src={profile?.avatar_url} username={usernameToDisplay} size="md" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-text-primary truncate">{profile?.display_name || profile?.username}</p>
-          <p className="text-xs text-text-muted truncate">@{profile?.username}</p>
+          <p className="text-sm font-semibold text-text-primary truncate">{profile?.display_name || usernameToDisplay || 'User'}</p>
+          <p className="text-xs text-text-muted truncate">@{usernameToDisplay || 'stranger'}</p>
         </div>
         <NavLink to="/settings" onClick={() => onClose?.()} className="text-text-muted hover:text-text-primary transition-colors p-1 rounded-lg hover:bg-surface-elevated">
           <Settings size={16} />
@@ -409,15 +403,16 @@ function SidebarContent({ profile, communities, notifCount, onClose }) {
 }
 
 // ─── Mobile Bottom Tab Bar ────────────────────────────────────────────────────
-function BottomTabBar({ notifCount }) {
+function BottomTabBar({ notifCount, profile, user }) {
   const navigate = useNavigate();
-  const { profile } = useAuthStore();
+  const usernameToDisplay = profile?.username || user?.user_metadata?.username || user?.id;
+
   const tabs = [
     { icon: <Home size={20} />, label: 'Home', to: '/home' },
     { icon: <Compass size={20} />, label: 'Discover', to: '/discover' },
     { icon: <Handshake size={20} />, label: 'Meet', to: '/meet', primary: true },
     { icon: <Bell size={20} />, label: 'Notifs', to: '/notifications', badge: notifCount },
-    { icon: <User size={20} />, label: 'Profile', to: profile?.username ? `/profile/${profile.username}` : '/settings' },
+    { icon: <User size={20} />, label: 'Profile', to: usernameToDisplay ? `/profile/${usernameToDisplay}` : '/settings' },
   ];
 
   return (
@@ -461,6 +456,7 @@ function usePageTitle() {
     '/discover': 'Discover',
     '/notifications': 'Notifications',
     '/meet': 'Meet a Stranger',
+    '/manage-communities': 'Manage Communities',
     '/settings': 'Settings',
   };
   if (location.pathname.startsWith('/community/')) return 'Community';
@@ -514,8 +510,8 @@ export default function AppLayout() {
   // Fetch profile
   useEffect(() => {
     if (!user?.id || profile) return;
-    supabase.from('users').select('*').eq('id', user.id).single()
-      .then(({ data }) => { if (data) setProfile(data); });
+    supabase.from('users').select('*').eq('id', user.id)
+      .then(({ data }) => { if (data?.[0]) setProfile(data[0]); });
   }, [user, profile, setProfile]);
 
   // Fetch user's joined communities with their rooms
@@ -562,7 +558,7 @@ export default function AppLayout() {
     <div className="flex h-screen overflow-hidden bg-background">
       {/* ── Desktop Sidebar ── */}
       <aside className="hidden md:flex flex-col w-[260px] shrink-0 bg-surface border-r border-border h-full">
-        <SidebarContent profile={profile} communities={communities} notifCount={notifCount} />
+        <SidebarContent profile={profile} communities={communities} notifCount={notifCount} user={user} />
       </aside>
 
       {/* ── Mobile Drawer Overlay ── */}
@@ -573,7 +569,7 @@ export default function AppLayout() {
             onClick={() => setDrawerOpen(false)}
           />
           <aside className="relative w-[280px] max-w-[85vw] h-full bg-surface flex flex-col shadow-2xl animate-[slideInLeft_0.25s_ease]">
-            <SidebarContent profile={profile} communities={communities} notifCount={notifCount} onClose={() => setDrawerOpen(false)} />
+            <SidebarContent profile={profile} communities={communities} notifCount={notifCount} onClose={() => setDrawerOpen(false)} user={user} />
           </aside>
         </div>
       )}
@@ -612,14 +608,14 @@ export default function AppLayout() {
             
             <NotificationPanel isOpen={notifOpen} onClose={() => setNotifOpen(false)} />
             
-            <UserDropdown profile={profile} />
+            <UserDropdown profile={profile} user={user} />
           </div>
         </header>
 
         {/* Main content */}
         <main className="flex-1 overflow-y-auto p-6 pb-20 md:pb-6 relative scroll-smooth">
           <AnimatePresence mode="wait">
-            <PageTransition key={location.pathname}>
+            <PageTransition key={location.pathname} variant="fade">
               <Outlet />
             </PageTransition>
           </AnimatePresence>
@@ -641,10 +637,8 @@ export default function AppLayout() {
       </div>
 
       {/* Mobile Bottom Tab Bar */}
-      <BottomTabBar notifCount={notifCount} />
+      <BottomTabBar notifCount={notifCount} profile={profile} user={user} />
     </div>
   );
 }
 
-import { Toast } from './ui';
-import { AnimatePresence, motion } from 'framer-motion';

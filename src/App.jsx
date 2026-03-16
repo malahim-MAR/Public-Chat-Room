@@ -16,6 +16,7 @@ const Community = lazy(() => import('./pages/Community'));
 const Room = lazy(() => import('./pages/Room'));
 const Meet = lazy(() => import('./pages/Meet'));
 const Notifications = lazy(() => import('./pages/Notifications'));
+const ManageCommunities = lazy(() => import('./pages/ManageCommunities'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
 
@@ -86,6 +87,7 @@ function PageController() {
         <Route path="/meet" element={<Meet />} />
         <Route path="/community/:id" element={<Community />} />
         <Route path="/room/:id" element={<Room />} />
+        <Route path="/manage-communities" element={<ManageCommunities />} />
         <Route path="/profile/:username" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
@@ -95,14 +97,29 @@ function PageController() {
   );
 }
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      cacheTime: 1000 * 60 * 30, // 30 minutes
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
+
 export default function App() {
   return (
-    <BrowserRouter>
-      <ErrorBoundary>
-        <Suspense fallback={<div className="h-screen w-screen flex items-center justify-center bg-background"><Spinner size="lg" /></div>}>
-          <PageController />
-        </Suspense>
-      </ErrorBoundary>
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <ErrorBoundary>
+          <Suspense fallback={<div className="h-screen w-screen flex items-center justify-center bg-background"><Spinner size="lg" /></div>}>
+            <PageController />
+          </Suspense>
+        </ErrorBoundary>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

@@ -24,13 +24,15 @@ export default function Profile() {
         .select(`
           *,
           community_members(
+            id,
             communities(id, name, icon, color)
           )
         `)
-        .eq('username', username)
-        .single();
+        .eq('username', username);
+      
       if (error) throw error;
-      return data;
+      if (!data?.[0]) return null;
+      return data[0];
     }
   });
 
@@ -59,9 +61,9 @@ export default function Profile() {
     );
   }
 
-  if (error) return <EmptyState icon="❓" title="User not found" description="We couldn't find the person you're looking for." />;
+  if (error || !profile) return <EmptyState icon="❓" title="User not found" description="We couldn't find the person you're looking for." />;
 
-  const communities = profile.community_members?.map(cm => cm.communities) || [];
+  const communities = profile.community_members?.map(cm => cm.communities?.map ? cm.communities[0] : cm.communities).filter(Boolean) || [];
 
   return (
     <PageTransition>

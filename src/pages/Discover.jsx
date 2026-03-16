@@ -28,16 +28,13 @@ export default function Discover() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('communities')
-        .select(`
-          *,
-          community_members(count),
-          rooms(count)
-        `);
+        .select('*');
       if (error) throw error;
+      
       return data.map(c => ({
         ...c,
-        memberCount: c.community_members?.[0]?.count || 0,
-        roomCount: c.rooms?.[0]?.count || 0
+        memberCount: 0,
+        roomCount: 0
       }));
     }
   });
@@ -62,10 +59,7 @@ export default function Discover() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('rooms')
-        .select(`
-          *,
-          communities(name, icon, color)
-        `)
+        .select('*')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return data;
@@ -235,8 +229,8 @@ export default function Discover() {
                     <div className="flex items-center gap-2 mb-1">
                       <h4 className="font-bold text-text-primary group-hover:text-primary transition-all truncate">{room.name}</h4>
                       <Badge 
-                        text={room.communities?.name} 
-                        style={{ backgroundColor: `${room.communities?.color}15`, color: room.communities?.color, borderColor: `${room.communities?.color}30` }}
+                        text="Public Room" 
+                        color="primary"
                         className="text-[10px] animate-in fade-in zoom-in duration-300"
                       />
                     </div>
