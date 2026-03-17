@@ -1,17 +1,50 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useAuthStore } from '../store/store';
 import { 
   User, Bell, Shield, Palette, Save, 
-  Trash2, LogOut, Camera, Globe, Lock
+  Trash2, LogOut, Camera, Lock, ChevronRight, Check
 } from 'lucide-react';
-import { Button, Avatar, Spinner, Toast, PageTransition } from '../components/ui';
-import { motion } from 'framer-motion';
+import { Button, Avatar, Spinner, Toast, PageTransition, Input } from '../components/ui';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useNSFWSettings } from '../hooks/useNSFWSettings';
+
+function SettingRow({ label, children, description, danger }) {
+  return (
+    <div className="flex items-center justify-between py-4 border-b border-border group hover:bg-surface/30 transition-colors px-2 rounded-lg">
+      <div className="flex flex-col gap-0.5">
+        <span className={cn("text-[14px] font-medium", danger ? "text-danger" : "text-text-primary")}>{label}</span>
+        {description && <span className="text-[12px] text-text-muted">{description}</span>}
+      </div>
+      <div className="flex items-center gap-3">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, disabled }) {
+  return (
+    <label className="relative inline-flex items-center cursor-pointer">
+      <input 
+        type="checkbox" 
+        className="sr-only peer" 
+        checked={checked} 
+        onChange={e => onChange(e.target.checked)} 
+        disabled={disabled}
+      />
+      <div className="w-11 h-6 bg-surface-elevated peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-text-muted peer-checked:after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent shadow-inner"></div>
+    </label>
+  );
+}
 
 export default function Settings() {
-  const { user, profile, logout } = useAuthStore();
+  const { user, profile, logout, setProfile } = useAuthStore();
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [toast, setToast] = useState(null);
   const [formData, setFormData] = useState({
     display_name: profile?.display_name || '',
@@ -19,166 +52,211 @@ export default function Settings() {
     avatar_url: profile?.avatar_url || ''
   });
 
+  const { verifyAge, toggleNSFW } = useNSFWSettings();
+  const [dob, setDob] = useState({ year: '', month: '', day: '' });
+  const [showNSFWConfirm, setShowNSFWConfirm] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const activeTab = location.hash.replace('#', '') || 'profile';
+
   const updateProfile = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase
-        .from('users')
-        .update(formData)
-        .eq('id', user.id);
+    mutationFn: async (data) => {
+      const { error } = await supabase.from('users').update(data).eq('id', user.id);
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['profile', profile?.username]);
-      setToast({ type: 'success', message: 'Profile updated successfully!' });
-      setTimeout(() => setToast(null), 3000);
-    },
-    onError: () => {
-      setToast({ type: 'error', message: 'Failed to update profile.' });
+      setToast({ type: 'success', message: 'Settings saved.' });
     }
   });
 
-  const [activeTab, setActiveTab] = useState('profile');
-
-  const tabs = [
-    { id: 'profile', label: 'Profile', icon: <User size={18} /> },
-    { id: 'account', label: 'Account', icon: <Lock size={18} /> },
-    { id: 'appearance', label: 'Appearance', icon: <Palette size={18} /> },
-    { id: 'notifications', label: 'Notifications', icon: <Bell size={18} /> },
-  ];
+  const handleAvatarUpload = async (event) => {
+    try {
+      setUploading(true);
+      const file = event.target.files[0];
+      if (!file) return;
+      const fileExt = file.name.split('.').pop();
+      const filePath = `${user.id}-${Math.random()}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file);
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      setFormData(prev => ({ ...prev, avatar_url: publicUrl }));
+      updateProfile.mutate({ avatar_url: publicUrl });
+    } catch (error) {
+      setToast({ type: 'error', message: error.message });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <PageTransition>
-      <div className="max-w-5xl mx-auto space-y-8 py-4">
-        <header className="space-y-1">
-          <h1 className="text-4xl font-black font-syne text-text-primary">Settings</h1>
-          <p className="text-text-secondary">Manage your account and preferences.</p>
-        </header>
+      <div className="h-full w-full bg-background flex flex-col overflow-y-auto pb-10">
+        <div className="max-w-2xl mx-auto w-full px-6 py-10 space-y-10">
+           
+           {/* Section Header */}
+           <div className="space-y-1 border-b border-border pb-6">
+              <h1 className="text-[20px] font-bold text-text-primary capitalize">{activeTab} Settings</h1>
+              <p className="text-[14px] text-text-secondary">Configure your experience on the grid.</p>
+           </div>
 
-        <div className="flex flex-col md:flex-row gap-8">
-          {/* Navigation */}
-          <aside className="w-full md:w-64 space-y-2">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-3 px-6 py-4 rounded-2xl font-bold transition-all ${
-                  activeTab === tab.id 
-                    ? 'bg-primary text-white shadow-xl shadow-primary/20' 
-                    : 'bg-surface border border-border/50 text-text-muted hover:border-text-primary hover:text-text-primary'
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
-            <div className="pt-8">
-              <button 
-                onClick={logout}
-                className="w-full flex items-center gap-3 px-6 py-4 rounded-2xl font-bold text-danger hover:bg-danger/10 transition-all border border-transparent hover:border-danger/20"
-              >
-                <LogOut size={18} /> Logout
-              </button>
-            </div>
-          </aside>
-
-          {/* Content */}
-          <main className="flex-1 bg-surface border-2 border-border/50 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden">
-             <div className="absolute -right-24 -top-24 w-64 h-64 bg-primary/5 rounded-full blur-[100px]" />
-             
-             {activeTab === 'profile' && (
-               <div className="space-y-10 relative z-10">
-                 <div className="flex items-center gap-8 flex-col sm:flex-row">
-                    <div className="relative group">
-                       <Avatar username={profile?.username} src={formData.avatar_url} size="lg" className="w-32 h-32 ring-4 ring-primary/20" />
-                       <button className="absolute bottom-0 right-0 p-2.5 bg-primary text-white rounded-xl shadow-lg hover:scale-110 active:scale-90 transition-all">
-                          <Camera size={18} />
-                       </button>
-                    </div>
-                    <div className="space-y-1 text-center sm:text-left">
-                       <h3 className="text-2xl font-black font-syne text-text-primary">Personal Information</h3>
-                       <p className="text-text-muted font-medium">Update your display name and bio.</p>
-                    </div>
-                 </div>
-
-                 <div className="space-y-6">
-                    <div className="space-y-2">
-                       <label className="text-sm font-black uppercase tracking-widest text-text-muted ml-1">Display Name</label>
-                       <input 
-                         type="text" 
-                         value={formData.display_name}
-                         onChange={e => setFormData({...formData, display_name: e.target.value})}
-                         className="w-full h-14 bg-surface-elevated border-2 border-border/50 rounded-2xl px-6 font-bold text-text-primary focus:border-primary outline-none transition-all"
-                         placeholder="e.g. John Doe"
-                       />
-                    </div>
-
-                    <div className="space-y-2">
-                       <label className="text-sm font-black uppercase tracking-widest text-text-muted ml-1">Bio</label>
-                       <textarea 
-                         value={formData.bio}
-                         onChange={e => setFormData({...formData, bio: e.target.value})}
-                         rows={4}
-                         className="w-full bg-surface-elevated border-2 border-border/50 rounded-2xl px-6 py-4 font-bold text-text-primary focus:border-primary outline-none transition-all resize-none"
-                         placeholder="Tell the community about yourself..."
-                       />
-                    </div>
-                 </div>
-
-                 <div className="pt-6 flex justify-end">
-                    <Button 
-                      size="lg" 
-                      onClick={() => updateProfile.mutate()}
-                      disabled={updateProfile.isLoading}
-                      className="px-12 h-16 text-lg font-bold shadow-2xl shadow-primary/30 btn-glow"
-                    >
-                      <Save size={20} className="mr-3" /> Save Changes
-                    </Button>
-                 </div>
-               </div>
-             )}
-
-             {activeTab === 'account' && (
-               <div className="space-y-8 relative z-10 py-10">
-                  <div className="text-center space-y-4">
-                     <div className="w-20 h-20 bg-danger/10 text-danger rounded-[2rem] flex items-center justify-center mx-auto mb-6">
-                        <Shield size={40} />
+           <AnimatePresence mode="wait">
+             <motion.div 
+               key={activeTab}
+               initial={{ opacity: 0, x: 10 }}
+               animate={{ opacity: 1, x: 0 }}
+               exit={{ opacity: 0, x: -10 }}
+               transition={{ duration: 0.15 }}
+               className="space-y-6"
+             >
+                {activeTab === 'profile' && (
+                  <div className="space-y-8">
+                     <div className="flex items-center gap-6">
+                        <div className="relative group">
+                           <Avatar src={formData.avatar_url} username={profile?.username} size="xl" className="w-20 h-20 border border-border" />
+                           <label className="absolute -bottom-1 -right-1 p-1.5 bg-accent text-white rounded-full border-2 border-background cursor-pointer hover:bg-accent-hover transition-colors shadow-sm">
+                              {uploading ? <Spinner size="sm" /> : <Camera size={14} />}
+                              <input type="file" className="hidden" accept="image/*" onChange={handleAvatarUpload} disabled={uploading} />
+                           </label>
+                        </div>
+                        <div className="space-y-1">
+                           <h3 className="text-[16px] font-semibold text-text-primary">Profile Photo</h3>
+                           <p className="text-[13px] text-text-muted">Personalize your avatar for the grid.</p>
+                        </div>
                      </div>
-                     <h3 className="text-3xl font-black font-syne text-text-primary">Account Security</h3>
-                     <p className="text-text-secondary max-w-sm mx-auto font-medium leading-relaxed">Account settings like password changes and email updates are managed via Supabase.</p>
-                  </div>
-                  <div className="pt-10 flex flex-col gap-4 max-w-sm mx-auto">
-                     <Button variant="outline" className="h-14 rounded-2xl border-2 font-bold">Request Password Reset</Button>
-                     <Button variant="outline" className="h-14 rounded-2xl border-2 font-bold text-danger hover:bg-danger/10 border-danger/20 hover:border-danger/30">
-                        <Trash2 size={18} className="mr-2" /> Delete Account
-                     </Button>
-                  </div>
-               </div>
-             )}
 
-             {activeTab === 'appearance' && (
-                <div className="space-y-10 relative z-10">
-                   <div className="space-y-1">
-                      <h3 className="text-2xl font-black font-syne text-text-primary">Interface Preferences</h3>
-                      <p className="text-text-muted font-medium">Customize how MeetingStrangers looks for you.</p>
+                     <div className="space-y-4">
+                        <Input 
+                          label="Display Name" 
+                          value={formData.display_name} 
+                          onChange={e => setFormData({...formData, display_name: e.target.value})} 
+                        />
+                        <div className="space-y-1.5">
+                           <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider">Bio</label>
+                           <textarea 
+                             rows={3}
+                             value={formData.bio}
+                             onChange={e => setFormData({...formData, bio: e.target.value})}
+                             className="w-full bg-surface border border-transparent focus:border-accent rounded-[10px] p-3 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none transition-all resize-none"
+                             placeholder="Tell us about yourself..."
+                           />
+                        </div>
+                        <Button onClick={() => updateProfile.mutate(formData)} loading={updateProfile.isPending} className="w-full h-11">Save Profile</Button>
+                     </div>
+                  </div>
+                )}
+
+                {activeTab === 'account' && (
+                  <div className="space-y-2">
+                     <SettingRow label="Email Address" description={user?.email}>
+                        <Check size={16} className="text-success" />
+                     </SettingRow>
+                     <SettingRow label="Change Password">
+                        <Button variant="ghost" size="sm">Update</Button>
+                     </SettingRow>
+                     <SettingRow label="Two-Factor Authentication" description="Secure your identity module.">
+                        <Toggle checked={false} onChange={() => {}} />
+                     </SettingRow>
+                     <div className="pt-8">
+                        <Button variant="danger" className="w-full h-11" onClick={logout}>Sign Out</Button>
+                     </div>
+                  </div>
+                )}
+
+                {activeTab === 'notifications' && (
+                   <div className="space-y-2">
+                      <SettingRow label="Push Notifications" description="Receive alerts in the browser.">
+                         <Toggle checked={true} onChange={() => {}} />
+                      </SettingRow>
+                      <SettingRow label="Direct Messages">
+                         <Toggle checked={true} onChange={() => {}} />
+                      </SettingRow>
+                      <SettingRow label="Strangers Connected">
+                         <Toggle checked={true} onChange={() => {}} />
+                      </SettingRow>
                    </div>
-                   
-                   <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-surface-elevated border-2 border-primary p-6 rounded-3xl space-y-4 cursor-pointer">
-                         <div className="h-20 bg-background rounded-xl border border-border" />
-                         <p className="font-bold text-text-primary text-center">Dark Mode (Default)</p>
-                      </div>
-                      <div className="bg-surface-elevated border-2 border-border/50 p-6 rounded-3xl space-y-4 opacity-50 cursor-not-allowed">
-                         <div className="h-20 bg-white rounded-xl border border-gray-200" />
-                         <p className="font-bold text-text-muted text-center">Light Mode (Coming Soon)</p>
+                )}
+
+                {activeTab === 'content' && (
+                   <div className="space-y-6">
+                      <div className="space-y-2">
+                        <h3 className="text-[13px] font-semibold text-text-muted uppercase tracking-wider px-2">Restricted Zones</h3>
+                        
+                        {!profile?.is_adult_verified ? (
+                           <div className="bg-surface border border-border rounded-[12px] p-6 space-y-6">
+                              <div className="space-y-2">
+                                <h4 className="font-semibold text-[15px]">Age Verification</h4>
+                                <p className="text-[13px] text-text-secondary leading-relaxed">
+                                  Access to 18+ communities requires identity verification. Enter your date of birth.
+                                </p>
+                              </div>
+                              <div className="flex gap-4">
+                                <input type="number" placeholder="YYYY" value={dob.year} onChange={e=>setDob({...dob, year:e.target.value})} className="w-20 h-10 bg-background border border-border rounded-lg text-center" />
+                                <input type="number" placeholder="MM" value={dob.month} onChange={e=>setDob({...dob, month:e.target.value})} className="w-16 h-10 bg-background border border-border rounded-lg text-center" />
+                                <input type="number" placeholder="DD" value={dob.day} onChange={e=>setDob({...dob, day:e.target.value})} className="w-16 h-10 bg-background border border-border rounded-lg text-center" />
+                              </div>
+                              <Button 
+                                className="w-full h-10" 
+                                loading={verifyAge.isPending}
+                                onClick={() => {
+                                  const d = new Date(`${dob.year}-${dob.month}-${dob.day}`);
+                                  verifyAge.mutate(d, { onSuccess:() => setToast({type:'success', message:'Verified.'})});
+                                }}
+                              >
+                                Verify Identity
+                              </Button>
+                           </div>
+                        ) : (
+                           <SettingRow label="NSFW Mode (18+)" description="Enables restricted content and rooms.">
+                              <Toggle 
+                                checked={profile?.nsfw_enabled} 
+                                onChange={(val) => {
+                                  if(val) setShowNSFWConfirm(true);
+                                  else toggleNSFW.mutate(false);
+                                }} 
+                              />
+                           </SettingRow>
+                        )}
                       </div>
                    </div>
-                </div>
-             )}
-          </main>
+                )}
+
+                {activeTab === 'danger' && (
+                  <div className="space-y-2">
+                     <p className="text-[13px] text-text-secondary px-2 mb-4">Critical actions that cannot be undone.</p>
+                     <SettingRow label="Clear Search History" danger>
+                        <Button variant="ghost" size="sm">Clear</Button>
+                     </SettingRow>
+                     <SettingRow label="Delete Account" description="Permanently wipe your data from the grid." danger>
+                        <Button variant="danger" size="sm">Delete</Button>
+                     </SettingRow>
+                  </div>
+                )}
+             </motion.div>
+           </AnimatePresence>
+
         </div>
-        
-        {toast && <Toast message={toast.message} type={toast.type} className="animate-badge-bounce" />}
+
+        {showNSFWConfirm && (
+           <Modal isOpen={true} onClose={() => setShowNSFWConfirm(false)} title="Confirm 18+ Mode">
+              <div className="space-y-6">
+                 <p className="text-[14px] text-text-secondary">
+                   By enabling NSFW mode, you agree to access restricted 18+ content and communities.
+                 </p>
+                 <div className="flex gap-3">
+                   <Button variant="ghost" className="flex-1" onClick={() => setShowNSFWConfirm(false)}>Cancel</Button>
+                   <Button className="flex-1" onClick={() => { toggleNSFW.mutate(true); setShowNSFWConfirm(false); }}>Enable</Button>
+                 </div>
+              </div>
+           </Modal>
+        )}
+
+        {toast && <Toast message={toast.message} type={toast.type} />}
       </div>
     </PageTransition>
   );
+}
+
+function cn(...classes) {
+  return classes.filter(Boolean).join(' ');
 }

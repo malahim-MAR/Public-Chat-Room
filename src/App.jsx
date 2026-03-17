@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from './store/store';
 import { supabase } from './supabase';
 import { Spinner, ErrorBoundary } from './components/ui';
+import { AuthProvider, useAuth } from './providers/AuthProvider';
 
 // ── Lazy Pages ───────────────────────────────────────────────────────────────
 const AppLayout = lazy(() => import('./components/AppLayout'));
@@ -19,32 +20,15 @@ const Notifications = lazy(() => import('./pages/Notifications'));
 const ManageCommunities = lazy(() => import('./pages/ManageCommunities'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Landing = lazy(() => import('./pages/Landing'));
 
 function ProtectedRoute({ children }) {
-  const { session, setSession, setUser } = useAuthStore();
-  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const { session } = useAuthStore();
+  const { loading } = useAuth();
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      setSession(initialSession);
-      setUser(initialSession?.user || null);
-      setIsLoadingAuth(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
-        setSession(newSession);
-        setUser(newSession?.user || null);
-        setIsLoadingAuth(false);
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  }, [setSession, setUser]);
-
-  if (isLoadingAuth) {
+  if (loading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-background">
+      <div className="h-[100dvh] w-full flex items-center justify-center bg-void">
         <Spinner size="lg" />
       </div>
     );
@@ -58,22 +42,23 @@ function PageController() {
   
   useEffect(() => {
     const titles = {
-      '/home': 'Home',
-      '/discover': 'Discover',
-      '/notifications': 'Notifications',
-      '/meet': 'Meet',
-      '/login': 'Login',
-      '/signup': 'Signup',
-      '/welcome': 'Welcome',
-      '/check-email': 'Check Email'
+      '/': 'LANDING',
+      '/home': 'HOME',
+      '/discover': 'DISCOVER',
+      '/notifications': 'ALERTS',
+      '/meet': 'MEET',
+      '/login': 'LOGIN',
+      '/signup': 'SIGNUP',
+      '/welcome': 'WELCOME',
+      '/check-email': 'VERIFY'
     };
-    const base = titles[location.pathname] || 'MeetingStrangers';
-    document.title = `MeetingStrangers · ${base}`;
+    const base = titles[location.pathname] || 'SYSTEM';
+    document.title = `MS · ${base}`;
   }, [location.pathname]);
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/home" replace />} />
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/check-email" element={<CheckEmail />} />
@@ -113,13 +98,15 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ErrorBoundary>
-          <Suspense fallback={<div className="h-screen w-screen flex items-center justify-center bg-background"><Spinner size="lg" /></div>}>
-            <PageController />
-          </Suspense>
-        </ErrorBoundary>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <ErrorBoundary>
+            <Suspense fallback={<div className="h-[100dvh] w-full flex items-center justify-center bg-void"><Spinner size="lg" /></div>}>
+              <PageController />
+            </Suspense>
+          </ErrorBoundary>
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

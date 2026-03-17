@@ -1,32 +1,48 @@
 import React from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { Mail } from 'lucide-react';
+import { Mail, Shield } from 'lucide-react';
+import { Button, PageTransition } from '../components/ui';
 
 export default function CheckEmail() {
   const location = useLocation();
   const email = location.state?.email || 'your email';
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-[420px] rounded-2xl bg-surface p-8 shadow-xl border border-border text-center">
-        <div className="mx-auto mb-6 w-16 h-16 rounded-2xl bg-primary/15 flex items-center justify-center text-primary">
-          <Mail size={32} />
+    <PageTransition>
+      <div className="flex min-h-[100dvh] items-center justify-center p-6 bg-background font-inter">
+        <div className="w-full max-w-[400px] text-center space-y-10">
+          
+          <div className="space-y-6">
+            <div className="w-20 h-20 bg-accent-light text-accent rounded-full mx-auto flex items-center justify-center shadow-sm">
+              <Mail size={36} />
+            </div>
+            
+            <div className="space-y-2">
+              <h1 className="text-[28px] font-bold text-text-primary tracking-tight">
+                Verify your account
+              </h1>
+              <p className="text-[15px] text-text-secondary leading-relaxed">
+                We've sent a verification link to your email address. Please click it to finalize your registration.
+              </p>
+            </div>
+
+            <div className="bg-surface border border-border rounded-xl p-3 inline-block">
+               <span className="text-[14px] font-semibold text-accent">{email}</span>
+            </div>
+          </div>
+
+          <div className="space-y-4 pt-4 border-t border-border">
+             <p className="text-[13px] text-text-muted">
+               Can't find the email? Check your spam folder or try logging in to resend.
+             </p>
+             <Link to="/login" className="block">
+                <Button className="w-full h-11 rounded-full font-bold">
+                  Return to login
+                </Button>
+             </Link>
+          </div>
         </div>
-        <h1 className="font-syne text-2xl font-bold text-text-primary mb-3">Check your email</h1>
-        <p className="text-text-secondary mb-2">
-          We sent a confirmation link to:
-        </p>
-        <p className="font-semibold text-primary mb-6">{email}</p>
-        <p className="text-text-muted text-sm mb-8">
-          Click the link in the email to confirm your account, then come back here to sign in.
-        </p>
-        <Link
-          to="/login"
-          className="inline-flex items-center justify-center w-full py-3 rounded-xl bg-primary text-white font-semibold hover:bg-primary-hover transition-colors"
-        >
-          Go to Sign In
-        </Link>
       </div>
-    </div>
+    </PageTransition>
   );
 }

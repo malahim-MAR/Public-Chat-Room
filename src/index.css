@@ -1,92 +1,113 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Syne:wght@400..800&display=swap');
-
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --color-background: #0e0f13;
-  --color-surface: #16181f;
-  --color-surface-elevated: #1e2029;
-  --color-border: #2a2d3a;
-  --color-primary: #5b6af0;
-  --color-primary-hover: #4a58e0;
-  --color-success: #3ecf8e;
-  --color-warning: #f5a623;
-  --color-danger: #e05252;
-  --color-text-primary: #f0f1f5;
-  --color-text-secondary: #8b8fa8;
-  --color-text-muted: #4e5168;
+  --color-background: #1c1c1f;
+  --color-surface: #232326;
+  --color-surface-elevated: #313136;
+  --color-border: #3a3a3e;
 
-  --font-syne: Syne, sans-serif;
-  --font-sans: "DM Sans", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --color-primary: #3d9be9;
+  --color-accent: #3d9be9;
+  --color-accent-hover: #5aabf0;
+  
+  --color-danger: #e05252;
+  --color-success: #4dca72;
+  --color-warning: #f5a623;
+  --color-online: #4dca72;
+
+  --color-text-primary: #e8e8e8;
+  --color-text-secondary: #8e8e93;
+  --color-text-muted: #5a5a60;
+
+  --font-inter: 'Inter', sans-serif;
+  --font-jakarta: 'Plus Jakarta Sans', sans-serif;
+  
+  --font-sans: 'Inter', sans-serif;
+}
+
+:root {
+  --bg-primary: #1c1c1f;
+  --bg-secondary: #232326;
+  --bg-tertiary: #2a2a2e;
+  --bg-elevated: #313136;
+  
+  --bg-message-in: #2a2a2e;
+  --bg-message-out: #2b5278;
+
+  --accent: #3d9be9;
+  --accent-hover: #5aabf0;
+  --accent-light: rgba(61, 155, 233, 0.15);
+
+  --text-primary: #e8e8e8;
+  --text-secondary: #8e8e93;
+  --text-muted: #5a5a60;
+  --text-accent: #3d9be9;
+
+  --border: #3a3a3e;
+  --border-light: rgba(255, 255, 255, 0.06);
+  
+  --online: #4dca72;
+  --success: #4dca72;
+  --warning: #f5a623;
+  --danger: #e05252;
 }
 
 @layer base {
   body {
-    @apply bg-background text-text-primary antialiased selection:bg-primary/30;
-    font-family: 'DM Sans', sans-serif;
-  }
-
-  html {
-    scroll-behavior: smooth;
+    @apply antialiased selection:bg-primary/30;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
   }
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #2a2d3a;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #4e5168;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #8b8fa8;
-}
-
-@keyframes slideInLeft {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(0); }
-}
-
+/* Animations */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
-@keyframes badge-bounce {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.3); }
-}
-
 .animate-shimmer {
-  background: linear-gradient(90deg, #16181f 25%, #2a2d3a 50%, #16181f 75%);
+  background: linear-gradient(
+    90deg, 
+    transparent 0%, 
+    rgba(255, 255, 255, 0.04) 50%, 
+    transparent 100%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite linear;
 }
 
-.animate-badge-bounce {
-  animation: badge-bounce 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 
-/* Premium Button Polish */
-button:active {
-  transform: scale(0.97);
+/* Base interactive elements */
+button, a, input, textarea, [role="button"] {
+  transition: background 0.1s ease, color 0.1s ease, transform 0.1s ease, border-color 0.1s ease;
 }
 
-.btn-glow:hover {
-  box-shadow: 0 0 20px rgba(91, 106, 240, 0.3);
+.chat-bubble-in {
+  position: relative;
+  background: var(--bg-message-in);
+  border-radius: 4px 18px 18px 18px;
 }
 
-/* Mobile Safe Areas */
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+.chat-bubble-out {
+  position: relative;
+  background: var(--bg-message-out);
+  border-radius: 18px 4px 18px 18px;
 }
